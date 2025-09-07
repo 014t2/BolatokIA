@@ -23,8 +23,14 @@ mean_general = df['puntuacion'].mean()
 # -----------------------------
 @app.route('/', methods=['GET','POST'])
 def index():
-    jugadores = sorted(df['jugador_id'].unique())
-    bolatokis = sorted(df['bolatoki_id'].unique())
+    jugadores = sorted(
+        df['jugador_id'].unique(),
+        key=lambda j: jugadores_dict[j]['jugador_name'].lower()
+    )
+    bolatokis = sorted(
+        df['bolatoki_id'].unique(),
+        key=lambda b: bolatokis_dict[b].lower()
+    )
     resultado = None
 
     if request.method == 'POST':

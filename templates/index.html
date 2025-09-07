@@ -6,9 +6,14 @@
     <title>BolatokIA</title>
     <link rel="stylesheet" href="static/styles.css">
     <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+
+    <!-- Fuente -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <!-- CSS de Choices.js -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css">
 </head>
 <body>
 <section class="container">
@@ -45,5 +50,26 @@
     {% endif %}
 </section>
 
+<!-- JS de Choices.js -->
+<script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        new Choices("#jugador_id", {
+            searchPlaceholderValue: "Buscar bolari...",
+            shouldSort: false,
+            removeItemButton: false, // evita que se vean como "tags"
+            searchEnabled: true,
+            itemSelectText: ''       // quita el texto "Presiona para seleccionar"
+        });
+
+        new Choices("#bolatoki_id", {
+            searchPlaceholderValue: "Buscar bolatoki...",
+            shouldSort: false,
+            removeItemButton: false,
+            searchEnabled: true,
+            itemSelectText: ''
+        });
+    });
+</script>
 </body>
 </html>
