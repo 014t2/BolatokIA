@@ -7,64 +7,115 @@ from datetime import datetime
 app = Flask(__name__)
 
 # -----------------------------
-# Cargar modelo, RMSE y datos históricos
+# Cargar modelo y datos históricos
 # -----------------------------
 modelo = joblib.load('modelo.pkl')
-rmse = joblib.load('rmse_bolatoki.pkl')
 df = pd.read_csv('datos_historicos.csv')
+
+# Convertir fecha a tz-naive
+df['fecha'] = pd.to_datetime(df['fecha']).dt.tz_convert(None)
 
 # Diccionarios de nombres
 jugadores_dict = df.groupby('jugador_id')[['jugador_name', 'jugador_surname']].last().to_dict('index')
-bolatokis_dict = df.groupby('bolatoki_id')['bolatoki_name'].last().to_dict()
 
 mean_general = df['puntuacion'].mean()
 
 # -----------------------------
-# Obtener partidas futuras desde la API
+# Función para actualizar df con partidas nuevas desde la API
 # -----------------------------
-response = requests.get("https://api.bolatoki.eus/games")
-if response.status_code != 200:
-    raise Exception("No se pudieron obtener los juegos desde la API")
+def actualizar_partidas(df):
+    response = requests.get("https://api.bolatoki.eus/games")
+    if response.status_code != 200:
+        return df  # Si falla la API, no se rompe
 
-all_games = response.json()
-if isinstance(all_games, dict) and "results" in all_games:
-    all_games = all_games["results"]
+    all_games = response.json()
+    if isinstance(all_games, dict) and "results" in all_games:
+        all_games = all_games["results"]
 
-games_futuras = []
+    for g in all_games:
+        if 'stakes' not in g:
+            continue
 
-hoy = datetime.now().date()  # fecha actual solo día
+        fecha_game = pd.to_datetime(g['date']).tz_localize(None)
+        # Solo añadir tiradas que aún no están en df
+        if fecha_game > df['fecha'].max():
+            # Info del bolatoki
+            field_data = requests.get(f"https://api.bolatoki.eus{g['field']}").json()
+            bolatoki_id = field_data['id']
+            bolatoki_name = field_data['name']
 
-for g in all_games:
-    fecha_game = pd.to_datetime(g['date']).date()  # solo la fecha
-    if fecha_game >= hoy:  # incluir hoy
-        # Info del bolatoki
-        field_url = f"https://api.bolatoki.eus{g['field']}"
-        field_data = requests.get(field_url).json()
-        bolatoki_id = field_data["id"]
+            # Info del formato
+            format_data = requests.get(f"https://api.bolatoki.eus{g['format']}").json()
+            num_runs = format_data['numRuns']
 
-        # Info del formato
-        format_url = f"https://api.bolatoki.eus{g['format']}"
-        format_data = requests.get(format_url).json()
-        num_runs = format_data["numRuns"]
+            for s in g['stakes']:
+                jugador = s['player']
+                nueva_tirada = {
+                    'jugador_id': jugador['id'],
+                    'jugador_name': jugador['name'],
+                    'jugador_surname': jugador['surname'],
+                    'bolatoki_id': bolatoki_id,
+                    'bolatoki_name': bolatoki_name,
+                    'puntuacion': s['total'],
+                    'num_runs': num_runs,
+                    'fecha': fecha_game
+                }
+                df = pd.concat([df, pd.DataFrame([nueva_tirada])], ignore_index=True)
 
-        games_futuras.append({
-            "id": g["id"],
-            "fecha": fecha_game.strftime("%Y-%m-%d"),
-            "name": g["name"],
-            "bolatoki_id": bolatoki_id,
-            "bolatoki_name": field_data["name"],
-            "num_runs": num_runs
-        })
+    # Ordenar por jugador y fecha
+    df = df.sort_values(['jugador_id', 'fecha']).reset_index(drop=True)
+    return df
+
+# -----------------------------
+# Preparar lista de games futuros
+# -----------------------------
+def obtener_games_futuros():
+    response = requests.get("https://api.bolatoki.eus/games")
+    if response.status_code != 200:
+        return []
+
+    all_games = response.json()
+    if isinstance(all_games, dict) and "results" in all_games:
+        all_games = all_games["results"]
+
+    games_futuras = []
+    hoy = datetime.now().date()
+
+    for g in all_games:
+        fecha_game = pd.to_datetime(g['date']).date()
+        if fecha_game >= hoy:
+            field_data = requests.get(f"https://api.bolatoki.eus{g['field']}").json()
+            bolatoki_id = field_data['id']
+            bolatoki_name = field_data['name']
+            format_data = requests.get(f"https://api.bolatoki.eus{g['format']}").json()
+            num_runs = format_data['numRuns']
+
+            games_futuras.append({
+                "id": g["id"],
+                "fecha": fecha_game.strftime("%Y-%m-%d"),
+                "name": g["name"],
+                "bolatoki_id": bolatoki_id,
+                "bolatoki_name": bolatoki_name,
+                "num_runs": num_runs
+            })
+    return games_futuras
 
 # -----------------------------
 # Ruta principal
 # -----------------------------
 @app.route('/', methods=['GET','POST'])
 def index():
+    global df
+
+    # Actualizar df con nuevas partidas de la API
+    df = actualizar_partidas(df)
+
     jugadores = sorted(
         df['jugador_id'].unique(),
         key=lambda j: jugadores_dict[j]['jugador_name'].lower()
     )
+
+    games_futuras = obtener_games_futuros()
     resultado = None
 
     if request.method == 'POST':
@@ -79,9 +130,10 @@ def index():
         bolatoki_id = game["bolatoki_id"]
         num_runs = game["num_runs"]
 
-        # Historial del jugador
-        j_hist = df[df['jugador_id']==jugador_id]
-        j_hist_bol = j_hist[j_hist['bolatoki_id']==bolatoki_id]
+        # Historial del jugador hasta la fecha del game
+        fecha_game = pd.to_datetime(game['fecha']).tz_localize(None)
+        j_hist = df[(df['jugador_id'] == jugador_id) & (df['fecha'] < fecha_game)]
+        j_hist_bol = j_hist[j_hist['bolatoki_id'] == bolatoki_id]
 
         # Features
         media_jugador = j_hist['puntuacion'].mean() if not j_hist.empty else mean_general
@@ -94,9 +146,7 @@ def index():
 
         # Predicción
         pred = modelo.predict(partida)[0]
-
-        # ⚡ Limitar la predicción al máximo posible
-        max_score = num_runs * 6  # máximo por lanzamiento
+        max_score = num_runs * 6
         pred = min(pred, max_score)
 
         jugador = jugadores_dict.get(jugador_id, {'jugador_name':'Desconocido','jugador_surname':''})
@@ -108,14 +158,8 @@ def index():
             'prediccion': round(pred)
         }
 
-    return render_template(
-        'index.html',
-        jugadores=jugadores,
-        games=games_futuras,
-        resultado=resultado,
-        jugadores_dict=jugadores_dict
-    )
-
+    return render_template('index.html', jugadores=jugadores, games=games_futuras, resultado=resultado,
+                           jugadores_dict=jugadores_dict)
 
 if __name__ == '__main__':
     app.run(debug=True)
