@@ -10,7 +10,7 @@ body {
     flex-direction: column;
     justify-content: center; /* centra horizontal */
     align-items: center;     /* centra vertical */
-    text-align: center;
+    text-align: left;
 }
 
 h1 {
@@ -28,7 +28,7 @@ form {
     display: flex;
     flex-direction: column;
     justify-content: center; /* centra horizontal */
-    align-items: center;     /* centra vertical */
+    align-items: left;     /* centra vertical */
 }
 
 .choices__inner {
@@ -82,4 +82,5 @@ button:hover {
     border-radius: 8px;
     max-width: 400px;
     box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    text-align: left;
 }
