@@ -28,15 +28,14 @@
             {% endfor %}
         </select>
 
-        <label for="bolatoki_id">Selecciona Bolatoki:</label>
-        <select name="bolatoki_id" id="bolatoki_id" required>
-            {% for b in bolatokis %}
-            <option value="{{ b }}">{{ bolatokis_dict[b] }}</option>
+        <label for="game_id">Selecciona Partida:</label>
+        <select name="game_id" id="game_id" required>
+            {% for g in games %}
+            <option value="{{ g.id }}">
+                {{ g.fecha }} - {{ g.name }}
+            </option>
             {% endfor %}
         </select>
-
-        <label for="num_runs">Nº de lanzamientos:</label>
-        <input type="number" name="num_runs" id="num_runs" min="1" max="10" required>
 
         <button type="submit">Predecir</button>
     </form>
@@ -45,9 +44,11 @@
     <div class="resultado">
         <p><strong>Bolari:</strong> {{ resultado.jugador }}</p>
         <p><strong>Bolatoki:</strong> {{ resultado.bolatoki }}</p>
-        <p><strong>Predicción de tirada:</strong> {{ resultado.prediccion }}</p>
+        <p><strong>Fecha:</strong> {{ resultado.fecha }}</p>
+        <p><strong>Predicción:</strong> {{ resultado.prediccion }}</p>
     </div>
     {% endif %}
+
 </section>
 
 <!-- JS de Choices.js -->
@@ -57,13 +58,13 @@
         new Choices("#jugador_id", {
             searchPlaceholderValue: "Buscar bolari...",
             shouldSort: false,
-            removeItemButton: false, // evita que se vean como "tags"
+            removeItemButton: false,
             searchEnabled: true,
-            itemSelectText: ''       // quita el texto "Presiona para seleccionar"
+            itemSelectText: ''
         });
 
-        new Choices("#bolatoki_id", {
-            searchPlaceholderValue: "Buscar bolatoki...",
+        new Choices("#game_id", {
+            searchPlaceholderValue: "Buscar partida...",
             shouldSort: false,
             removeItemButton: false,
             searchEnabled: true,
