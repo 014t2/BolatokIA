@@ -108,8 +108,13 @@ def index():
             'prediccion': round(pred)
         }
 
-    return render_template('index.html', jugadores=jugadores, games=games_futuras, resultado=resultado,
-                       jugadores_dict=jugadores_dict)
+    return render_template(
+        'index.html',
+        jugadores=jugadores,
+        games=games_futuras,
+        resultado=resultado,
+        jugadores_dict=jugadores_dict
+    )
 
 
 if __name__ == '__main__':
